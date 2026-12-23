@@ -91,9 +91,9 @@ export const BLOCK_TO_MC: Record<BlockKind, string> = {
   crimson_trapdoor: 'minecraft:crimson_trapdoor[facing=north,half=top,open=false]',
   sticky_piston: 'minecraft:sticky_piston[facing=south]',
   piston: 'minecraft:piston[facing=up]',
-  redstone_wire: 'minecraft:redstone_wire[east=side,north=side,south=side,west=side,power=15]',
-  repeater: 'minecraft:repeater[facing=north,delay=2,locked=false,powered=true]',
-  comparator: 'minecraft:comparator[facing=north,mode=compare,powered=true]',
+  redstone_wire: 'minecraft:redstone_wire[east=side,north=side,south=side,west=side,power=0]',
+  repeater: 'minecraft:repeater[facing=north,delay=2,locked=false,powered=false]',
+  comparator: 'minecraft:comparator[facing=north,mode=compare,powered=false]',
   observer: 'minecraft:observer[facing=up]',
   red_carpet: 'minecraft:red_carpet',
   gold_block: 'minecraft:gold_block',
@@ -291,25 +291,33 @@ export function buildMansionBlueprint(): MansionBlueprint {
   fill(-8, -4, -7, 8, -1, 7, 'obsidian', { layer: 'basement' });
   clear(-7, -4, -6, 7, -1, 6);
 
-  // Subtle floor grid inside vault with redstone conduits
+  // Subtle floor grid inside vault with redstone conduits (kept clear of TNT core, wire ring & trap pit)
   for (let x = -7; x <= 7; x++) {
-    set(x, -4, 0, x % 2 === 0 ? 'redstone_block' : 'polished_blackstone', { layer: 'basement', mechanism: 'redstone_bus' });
+    const nearCore = Math.abs(x) <= 4;
+    set(x, -4, 0, !nearCore && x % 2 === 0 ? 'redstone_block' : 'polished_blackstone', {
+      layer: 'basement',
+      mechanism: !nearCore && x % 2 === 0 ? 'redstone_bus' : undefined,
+    });
   }
   for (let z = -6; z <= 6; z++) {
-    set(0, -4, z, z % 2 === 0 ? 'redstone_block' : 'polished_blackstone', { layer: 'basement', mechanism: 'redstone_bus' });
+    const nearCoreOrPit = (z >= -4 && z <= 6);
+    set(0, -4, z, !nearCoreOrPit && z % 2 === 0 ? 'redstone_block' : 'polished_blackstone', {
+      layer: 'basement',
+      mechanism: !nearCoreOrPit && z % 2 === 0 ? 'redstone_bus' : undefined,
+    });
   }
 
-  // Central TNT Core Chamber (3x3x3 dense charge wrapped around redstone heart)
+  // Central TNT Core Chamber (3x3x3 dense charge wrapped around obsidian containment heart)
   fill(-2, -4, -2, 2, -2, 2, 'tnt', { layer: 'basement', mechanism: 'core_tnt' });
-  set(0, -3, 0, 'redstone_block', { layer: 'basement', mechanism: 'redstone_bus' });
+  set(0, -3, 0, 'gold_block', { layer: 'basement' });
   // Corner obsidian containment struts around core
   for (const sx of [-2, 2]) {
     for (const sz of [-2, 2]) {
       fill(sx, -4, sz, sx, -1, sz, 'polished_blackstone', { layer: 'basement' });
-      set(sx, -2, sz, 'redstone_lamp_lit', { layer: 'basement', mechanism: 'beacon_lamp' });
+      set(sx, -2, sz, 'redstone_lamp', { layer: 'basement', mechanism: 'beacon_lamp' });
     }
   }
-  // Glowing redstone wire ring on vault floor around TNT core
+  // Insulated redstone wire ring on vault floor around TNT core (power=0 until armed)
   for (let x = -3; x <= 3; x++) {
     set(x, -4, -3, 'redstone_wire', { layer: 'basement', mechanism: 'redstone_bus' });
     set(x, -4, 3, 'redstone_wire', { layer: 'basement', mechanism: 'redstone_bus' });
@@ -344,14 +352,22 @@ export function buildMansionBlueprint(): MansionBlueprint {
   // =========================================================================
   fill(-11, 0, -9, 11, 0, 9, 'polished_blackstone_bricks', { layer: 'foundation' });
 
-  // Alternating TNT & Redstone inlaid perimeter floor band
+  // Insulated TNT & Redstone inlaid perimeter floor band (separated by blackstone spacers)
+  const bandKind = (idx: number): BlockKind => {
+    const m = ((idx % 4) + 4) % 4;
+    if (m === 0) return 'redstone_block';
+    if (m === 2) return 'tnt';
+    return 'polished_blackstone';
+  };
   for (let x = -10; x <= 10; x++) {
-    set(x, 0, -8, x % 2 === 0 ? 'redstone_block' : 'tnt', { layer: 'foundation', mechanism: x % 2 !== 0 ? 'core_tnt' : undefined });
-    set(x, 0, 8, x % 2 === 0 ? 'redstone_block' : 'tnt', { layer: 'foundation', mechanism: x % 2 !== 0 ? 'core_tnt' : undefined });
+    const k = bandKind(x);
+    set(x, 0, -8, k, { layer: 'foundation', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
+    set(x, 0, 8, k, { layer: 'foundation', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
   }
   for (let z = -8; z <= 8; z++) {
-    set(-10, 0, z, z % 2 === 0 ? 'redstone_block' : 'tnt', { layer: 'foundation', mechanism: z % 2 !== 0 ? 'core_tnt' : undefined });
-    set(10, 0, z, z % 2 === 0 ? 'redstone_block' : 'tnt', { layer: 'foundation', mechanism: z % 2 !== 0 ? 'core_tnt' : undefined });
+    const k = bandKind(z);
+    set(-10, 0, z, k, { layer: 'foundation', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
+    set(10, 0, z, k, { layer: 'foundation', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
   }
 
   // Front Grand Entry Porch & Steps (Z = 10..12)
@@ -409,11 +425,12 @@ export function buildMansionBlueprint(): MansionBlueprint {
     fill(px, 1, pz, px, 5, pz, 'deepslate_bricks', { layer: 'ground' });
   }
 
-  // Ground Outer Perimeter Walls — Signature Redstone Block & TNT pattern!
-  const wallPattern = (pos: number, y: number): BlockKind => {
-    if (y === 1 || y === 5) return 'polished_blackstone';
-    if (y === 3 && Math.abs(pos) % 2 === 0) return 'tnt';
-    return Math.abs(pos + y) % 2 === 0 ? 'redstone_block' : 'tnt';
+  // Ground Outer Perimeter Walls — Horizontal insulated Redstone & TNT courses
+  // Blackstones at y=2 and y=4 ensure redstone_block NEVER touches tnt orthogonally
+  const wallPattern = (_pos: number, y: number): BlockKind => {
+    if (y === 1 || y === 5) return 'redstone_block';
+    if (y === 3) return 'tnt';
+    return 'polished_blackstone';
   };
 
   for (let x = -10; x <= 10; x++) {
@@ -556,12 +573,12 @@ export function buildMansionBlueprint(): MansionBlueprint {
     set(2, y, z, 'redstone_block', { layer: 'ground' });
   }
 
-  // Visible Rear Redstone Signal Bus (along Z = -8 inside ground hall)
+  // Visible Rear Redstone Signal Bus (along Z = -7 inside ground hall, insulated from wall & floor TNT)
   for (let x = -4; x <= 4; x++) {
-    set(x, 1, -8, x % 3 === 0 ? 'repeater' : 'redstone_wire', {
+    set(x, 1, -7, x % 3 === 0 ? 'repeater' : 'redstone_wire', {
       layer: 'ground',
       mechanism: 'redstone_bus',
-      mcId: x % 3 === 0 ? 'minecraft:repeater[facing=east,delay=2,locked=false,powered=true]' : 'minecraft:redstone_wire[east=side,west=side,power=15]',
+      mcId: x % 3 === 0 ? 'minecraft:repeater[facing=east,delay=2,locked=false,powered=false]' : 'minecraft:redstone_wire[east=side,west=side,power=0]',
     });
   }
 
@@ -595,11 +612,11 @@ export function buildMansionBlueprint(): MansionBlueprint {
   for (const [px, pz] of pillarCoords) {
     fill(px, 7, pz, px, 10, pz, 'deepslate_bricks', { layer: 'upper' });
   }
-  // Outer walls
+  // Outer walls — Horizontal insulated courses (blackstone separates redstone & TNT)
   for (let x = -10; x <= 10; x++) {
     for (let y = 7; y <= 10; y++) {
       if (x === -5 || x === 5 || x === 0) continue;
-      const k = y === 7 || y === 10 ? 'polished_blackstone' : (Math.abs(x + y) % 2 === 0 ? 'redstone_block' : 'tnt');
+      const k: BlockKind = y === 7 ? 'redstone_block' : y === 9 ? 'tnt' : 'polished_blackstone';
       set(x, y, -9, k, { layer: 'upper', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
       set(x, y, 9, k, { layer: 'upper', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
     }
@@ -607,7 +624,7 @@ export function buildMansionBlueprint(): MansionBlueprint {
   for (let z = -8; z <= 8; z++) {
     for (let y = 7; y <= 10; y++) {
       if (z === 0) continue;
-      const k = y === 7 || y === 10 ? 'polished_blackstone' : (Math.abs(z + y) % 2 === 0 ? 'tnt' : 'redstone_block');
+      const k: BlockKind = y === 7 ? 'redstone_block' : y === 9 ? 'tnt' : 'polished_blackstone';
       set(-11, y, z, k, { layer: 'upper', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
       set(11, y, z, k, { layer: 'upper', mechanism: k === 'tnt' ? 'core_tnt' : undefined });
     }
@@ -679,11 +696,11 @@ export function buildMansionBlueprint(): MansionBlueprint {
   set(3, 11, 2, 'crimson_trapdoor', { layer: 'roof', mechanism: 'secret_hatch' });
   set(4, 11, 2, 'crimson_trapdoor', { layer: 'roof', mechanism: 'secret_hatch' });
 
-  // Stepped Mansard Roof tiers (Y = 12..14)
+  // Stepped Mansard Roof tiers (Y = 12..14) — Y=13 insulates Y=12 TNT from Y=14 redstone
   fill(-10, 12, -8, 10, 12, 8, 'deepslate_bricks', { layer: 'roof' });
   fill(-9, 12, -7, 9, 12, 7, 'tnt', { layer: 'roof', mechanism: 'core_tnt' });
-  fill(-8, 13, -6, 8, 13, 6, 'redstone_block', { layer: 'roof' });
-  fill(-6, 14, -4, 6, 14, 4, 'polished_blackstone_bricks', { layer: 'roof' });
+  fill(-8, 13, -6, 8, 13, 6, 'polished_blackstone_bricks', { layer: 'roof' });
+  fill(-6, 14, -4, 6, 14, 4, 'redstone_block', { layer: 'roof' });
   // Keep hatch accessible inside roof cavity
   clear(3, 12, 2, 4, 12, 2);
 
@@ -691,32 +708,33 @@ export function buildMansionBlueprint(): MansionBlueprint {
   for (const sz of [-8, 8]) {
     fill(-2, 12, sz, 2, 13, sz, 'polished_blackstone', { layer: 'roof' });
     set(-1, 13, sz, 'red_stained_glass', { layer: 'roof' });
-    set(0, 13, sz, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
+    set(0, 13, sz, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
     set(1, 13, sz, 'red_stained_glass', { layer: 'roof' });
     set(0, 14, sz, 'copper_rod', { layer: 'roof' });
   }
 
-  // 4 Corner Watch Turrets (Y = 12..15)
+  // 4 Corner Watch Turrets (Y = 12..15) — blackstone spacer at Y=13 insulates TNT at Y=12
   const turretCorners: Array<[number, number]> = [
     [-10, -8], [10, -8], [-10, 8], [10, 8],
   ];
   for (const [cx, cz] of turretCorners) {
     fill(cx - 1, 12, cz - 1, cx + 1, 12, cz + 1, 'polished_blackstone', { layer: 'roof' });
     set(cx, 12, cz, 'tnt', { layer: 'roof', mechanism: 'core_tnt' });
-    set(cx, 13, cz, 'redstone_block', { layer: 'roof' });
-    set(cx, 14, cz, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
+    set(cx, 13, cz, 'polished_blackstone', { layer: 'roof' });
+    set(cx, 14, cz, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
     set(cx, 15, cz, 'copper_rod', { layer: 'roof' });
   }
 
-  // Central Detonator Spire (Y = 15..19)
-  fill(-2, 15, -2, 2, 15, 2, 'redstone_block', { layer: 'roof' });
+  // Central Detonator Spire (Y = 15..19) — insulated so TNT never auto-ignites
+  fill(-2, 15, -2, 2, 15, 2, 'polished_blackstone', { layer: 'roof' });
   fill(-1, 16, -1, 1, 16, 1, 'tnt', { layer: 'roof', mechanism: 'core_tnt' });
-  set(0, 17, 0, 'observer', { layer: 'roof', mechanism: 'redstone_bus' });
-  set(-1, 17, 0, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
-  set(1, 17, 0, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
-  set(0, 17, -1, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
-  set(0, 17, 1, 'redstone_lamp_lit', { layer: 'roof', mechanism: 'beacon_lamp' });
-  set(0, 18, 0, 'gold_block', { layer: 'roof' });
+  fill(-1, 17, -1, 1, 17, 1, 'polished_blackstone', { layer: 'roof' });
+  set(-1, 17, 0, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
+  set(1, 17, 0, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
+  set(0, 17, -1, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
+  set(0, 17, 1, 'redstone_lamp', { layer: 'roof', mechanism: 'beacon_lamp' });
+  set(0, 17, 0, 'gold_block', { layer: 'roof' });
+  set(0, 18, 0, 'observer', { layer: 'roof', mechanism: 'redstone_bus', mcId: 'minecraft:observer[facing=north]' });
   set(0, 19, 0, 'copper_rod', { layer: 'roof' });
 
   // Build final array and compute stats
