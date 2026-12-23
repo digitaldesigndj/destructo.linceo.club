@@ -1,0 +1,6 @@
+{
+  "name": "Redstone Manor",
+  "description": "Interactive 3D blueprint and downloadable Minecraft Java 26+ datapack for a Redstone and TNT mansion with automated trap doors, secret passages, and a self-destruct core.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
