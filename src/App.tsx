@@ -161,7 +161,7 @@ export default function App() {
           href="#preview"
           className="font-display text-lg font-bold tracking-tight text-zinc-950 whitespace-nowrap shrink-0"
         >
-          Redstone Manor
+          Destructo
         </a>
 
         {/* Zone 2: 4 concise single-line nav links */}
