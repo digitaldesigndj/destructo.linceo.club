@@ -11,7 +11,7 @@ export type McVersionTarget = '26.1-26.2+' | '26.1' | '26.2+';
 export interface DatapackFile {
   path: string;
   content: string;
-  category: 'meta' | 'build' | 'traps' | 'passages' | 'self_destruct' | 'core' | 'docs';
+  category: 'meta' | 'build' | 'traps' | 'passages' | 'cannon' | 'self_destruct' | 'core' | 'docs';
   description: string;
 }
 
@@ -196,6 +196,7 @@ export function generateDatapack(
         'tellraw @s ["", {text: "Build: ", color: "gray"}, {text: "[Build Here]", color: "gold", click_event: {action: "run_command", command: "/function redstone_mansion:build"}}, {text: "  "}, {text: "[Remove]", color: "dark_gray", click_event: {action: "run_command", command: "/function redstone_mansion:remove"}}]',
         'tellraw @s ["", {text: "Traps: ", color: "gray"}, {text: "[Open All]", color: "red", click_event: {action: "run_command", command: "/function redstone_mansion:traps/open_all"}}, {text: "  "}, {text: "[Close All]", color: "green", click_event: {action: "run_command", command: "/function redstone_mansion:traps/close_all"}}]',
         'tellraw @s ["", {text: "Passages: ", color: "gray"}, {text: "[Library]", color: "yellow", click_event: {action: "run_command", command: "/function redstone_mansion:passages/toggle_library"}}, {text: "  "}, {text: "[Throne]", color: "yellow", click_event: {action: "run_command", command: "/function redstone_mansion:passages/toggle_throne"}}, {text: "  "}, {text: "[Roof Hatch]", color: "yellow", click_event: {action: "run_command", command: "/function redstone_mansion:passages/toggle_roof_hatch"}}]',
+        'tellraw @s ["", {text: "Cannon: ", color: "gray"}, {text: "[Fire Shot]", color: "gold", bold: true, click_event: {action: "run_command", command: "/function redstone_mansion:cannon/fire"}}, {text: "  "}, {text: "[3-Shot Salvo]", color: "red", click_event: {action: "run_command", command: "/function redstone_mansion:cannon/salvo"}}]',
         'tellraw @s ["", {text: "Core: ", color: "gray"}, {text: "[ARM SELF-DESTRUCT]", color: "red", bold: true, click_event: {action: "run_command", command: "/function redstone_mansion:self_destruct/arm"}}, {text: "  "}, {text: "[Abort]", color: "aqua", click_event: {action: "run_command", command: "/function redstone_mansion:self_destruct/abort"}}]',
       ].join('\n'),
     },
@@ -234,8 +235,8 @@ export function generateDatapack(
         'scoreboard players set #destruct rm_countdown 0',
         '',
         '# Clear air volume and build flat perimeter apron',
-        'fill ~-13 ~1 ~-11 ~13 ~20 ~13 minecraft:air',
-        'fill ~-13 ~-1 ~-11 ~13 ~-1 ~13 minecraft:grass_block',
+        'fill ~-13 ~1 ~-11 ~13 ~20 ~17 minecraft:air',
+        'fill ~-13 ~-1 ~-11 ~13 ~-1 ~17 minecraft:grass_block',
         'fill ~-12 ~-5 ~-10 ~12 ~-1 ~10 minecraft:dirt',
         '',
         '# Construct mansion layers from the shared voxel blueprint',
@@ -316,6 +317,8 @@ export function generateDatapack(
         'setblock ~2 ~7 ~2 minecraft:polished_blackstone',
         'setblock ~2 ~8 ~2 minecraft:crimson_button[face=floor,facing=east]',
         'setblock ~2 ~6 ~2 minecraft:command_block[facing=up]{Command:"function redstone_mansion:passages/toggle_roof_hatch",auto:0b}',
+        '# TNT Siege Cannon firing trigger (beneath bastion pedestal button at X:9 Y:2 Z:11)',
+        'setblock ~9 ~0 ~11 minecraft:command_block[facing=up]{Command:"function redstone_mansion:cannon/fire",auto:0b}',
       ].join('\n'),
     },
     {
@@ -324,7 +327,7 @@ export function generateDatapack(
       description: 'Cleanly clears the mansion plot and removes the anchor marker.',
       content: [
         '# Remove the Redstone & TNT Mansion and reset anchor',
-        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run fill ~-13 ~-5 ~-11 ~13 ~20 ~13 minecraft:air',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run fill ~-13 ~-5 ~-11 ~13 ~20 ~17 minecraft:air',
         'kill @e[type=minecraft:marker,tag=rm_origin]',
         'scoreboard players set #destruct rm_countdown 0',
         'tellraw @a {text: "[Redstone Manor] Mansion removed.", color: "gray"}',
@@ -533,6 +536,37 @@ export function generateDatapack(
       ].join('\n'),
     },
 
+    // --- TNT Siege Cannon ---
+    {
+      path: `data/${ns}/function/cannon/fire.mcfunction`,
+      category: 'cannon',
+      description: 'Launches a primed TNT shell south from the obsidian bastion cannon barrel.',
+      content: [
+        '# Fire a single TNT shell from the South-East Courtyard Bastion cannon (Java 26+ lowercase fuse)',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run summon minecraft:tnt ~7 ~1.8 ~14.5 {fuse:58,Motion:[0.0,0.48,1.55],Tags:["rm_cannon_shell"]}',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run playsound minecraft:entity.generic.explode master @a ~7 ~2 ~15 1.1 0.85',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run playsound minecraft:entity.tnt.primed master @a ~7 ~2 ~15 1.0 1.2',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run particle minecraft:campfire_cosy_smoke ~7 ~1.8 ~15.4 0.35 0.35 0.6 0.08 18',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run particle minecraft:flame ~7 ~1.7 ~15.3 0.25 0.25 0.45 0.09 14',
+        'title @a actionbar {text: "TNT Cannon fired!", color: "gold", bold: true}',
+      ].join('\n'),
+    },
+    {
+      path: `data/${ns}/function/cannon/salvo.mcfunction`,
+      category: 'cannon',
+      description: 'Fires a 3-round spread salvo safely south away from the mansion.',
+      content: [
+        '# 3-Shot Spread Salvo from the Courtyard Bastion cannon',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run summon minecraft:tnt ~7 ~1.8 ~14.5 {fuse:55,Motion:[-0.14,0.46,1.50],Tags:["rm_cannon_shell"]}',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run summon minecraft:tnt ~7 ~1.9 ~14.7 {fuse:62,Motion:[0.0,0.52,1.68],Tags:["rm_cannon_shell"]}',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run summon minecraft:tnt ~7 ~1.8 ~14.5 {fuse:58,Motion:[0.14,0.46,1.50],Tags:["rm_cannon_shell"]}',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run playsound minecraft:entity.generic.explode master @a ~7 ~2 ~15 1.4 0.7',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run particle minecraft:explosion_emitter ~7 ~1.8 ~15.4 0.3 0.3 0.3 0 1',
+        'execute as @e[type=minecraft:marker,tag=rm_origin,limit=1] at @s run particle minecraft:campfire_cosy_smoke ~7 ~1.8 ~15.6 0.6 0.5 0.9 0.1 28',
+        'title @a actionbar {text: "3-Shot TNT Salvo launched!", color: "red", bold: true}',
+      ].join('\n'),
+    },
+
     // --- README ---
     {
       path: 'README.md',
@@ -560,6 +594,8 @@ export function generateDatapack(
         '- `/function redstone_mansion:passages/toggle_library` — Toggle bookshelf secret passage',
         '- `/function redstone_mansion:passages/toggle_throne` — Toggle throne secret ladder shaft',
         '- `/function redstone_mansion:passages/toggle_roof_hatch` — Toggle roof spire hatch',
+        '- `/function redstone_mansion:cannon/fire` — Launch a TNT shell south from the bastion cannon',
+        '- `/function redstone_mansion:cannon/salvo` — Fire a 3-round spread salvo from the cannon',
         '- `/function redstone_mansion:self_destruct/arm` — Arm 10-second self-destruct countdown',
         '- `/function redstone_mansion:self_destruct/abort` — Disarm self-destruct before detonation',
         '- `/function redstone_mansion:give_remote` — Give named Manor Control Remote item',

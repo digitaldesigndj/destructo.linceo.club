@@ -21,6 +21,7 @@ const CATEGORY_LABELS: Record<DatapackFile['category'], string> = {
   build: 'Construction',
   traps: 'Trap Doors',
   passages: 'Secret Passages',
+  cannon: 'TNT Cannon',
   self_destruct: 'Self-Destruct',
   docs: 'Documentation',
 };
@@ -30,6 +31,7 @@ const CATEGORY_ORDER: DatapackFile['category'][] = [
   'core',
   'traps',
   'passages',
+  'cannon',
   'self_destruct',
   'build',
   'docs',

@@ -22,6 +22,8 @@ const COMMAND_REFERENCE: Array<{ command: string; effect: string }> = [
   { command: '/function redstone_mansion:passages/toggle_library', effect: 'Retracts or restores the west library bookshelf passage' },
   { command: '/function redstone_mansion:passages/toggle_throne', effect: 'Slides the east redstone throne open to reveal the vertical shaft' },
   { command: '/function redstone_mansion:passages/toggle_roof_hatch', effect: 'Opens or seals the hidden hatch to the detonator spire' },
+  { command: '/function redstone_mansion:cannon/fire', effect: 'Launches a primed TNT shell south from the obsidian bastion cannon' },
+  { command: '/function redstone_mansion:cannon/salvo', effect: 'Fires a 3-round spread salvo away from the mansion' },
   { command: '/function redstone_mansion:self_destruct/arm', effect: 'Starts the 10-second siren countdown and lights roof beacons' },
   { command: '/function redstone_mansion:self_destruct/abort', effect: 'Cancels the countdown and disarms any primed TNT charges' },
   { command: '/function redstone_mansion:give_remote', effect: 'Gives a named Manor Control Remote redstone torch item' },
@@ -67,6 +69,7 @@ export default function App() {
   const [passagesOpen, setPassagesOpen] = useState(false);
   const [destructPhase, setDestructPhase] = useState<DestructPhase>('idle');
   const [countdownSeconds, setCountdownSeconds] = useState(5);
+  const [cannonFireCount, setCannonFireCount] = useState(0);
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
@@ -137,6 +140,8 @@ export default function App() {
       setPassagesOpen(true);
     } else if (spec.actionKey === 'destruct') {
       setDestructPhase('countdown');
+    } else if (spec.actionKey === 'cannon') {
+      setCannonFireCount((prev) => prev + 1);
     }
     cameraSeqRef.current += 1;
     setCameraRequest({
@@ -204,6 +209,8 @@ export default function App() {
             countdownSeconds={countdownSeconds}
             onTriggerDestruct={() => setDestructPhase('countdown')}
             onRebuild={() => setDestructPhase('idle')}
+            cannonFireCount={cannonFireCount}
+            onFireCannon={() => setCannonFireCount((prev) => prev + 1)}
             cameraRequest={cameraRequest}
           />
         </section>
@@ -259,7 +266,7 @@ export default function App() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {MECHANISM_SPECS.map((spec) => (
               <article key={spec.id} className="flex flex-col justify-between pt-6 border-t border-zinc-300">
                 <div>

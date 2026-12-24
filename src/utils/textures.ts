@@ -414,6 +414,16 @@ export function createBlockMaterialLibrary(maxAniso: number): MaterialLibrary {
     ),
     grass_block: trackM(new THREE.MeshStandardMaterial({ map: groundTexture, roughness: 0.92 })),
     stone_bricks: trackM(new THREE.MeshStandardMaterial({ map: stoneBrickTex, roughness: 0.82 })),
+    water: trackM(
+      new THREE.MeshPhysicalMaterial({
+        color: '#2573d9',
+        roughness: 0.14,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0.72,
+        clearcoat: 0.85,
+      })
+    ),
   };
 
   return {

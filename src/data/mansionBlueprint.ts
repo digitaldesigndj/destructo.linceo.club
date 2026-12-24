@@ -35,7 +35,8 @@ export type BlockKind =
   | 'copper_rod'
   | 'redstone_torch'
   | 'grass_block'
-  | 'stone_bricks';
+  | 'stone_bricks'
+  | 'water';
 
 export type MechanismGroup =
   | 'trap_foyer'
@@ -46,7 +47,8 @@ export type MechanismGroup =
   | 'core_tnt'
   | 'self_destruct_button'
   | 'beacon_lamp'
-  | 'redstone_bus';
+  | 'redstone_bus'
+  | 'cannon';
 
 export interface VoxelBlock {
   x: number;
@@ -71,7 +73,7 @@ export interface MechanismSpec {
   cameraPos: [number, number, number];
   cameraTarget: [number, number, number];
   cutaway: FloorLayer | 'all';
-  actionKey: 'traps' | 'passages' | 'destruct';
+  actionKey: 'traps' | 'passages' | 'destruct' | 'cannon';
 }
 
 export const BLOCK_TO_MC: Record<BlockKind, string> = {
@@ -110,6 +112,7 @@ export const BLOCK_TO_MC: Record<BlockKind, string> = {
   redstone_torch: 'minecraft:redstone_torch[lit=true]',
   grass_block: 'minecraft:grass_block',
   stone_bricks: 'minecraft:stone_bricks',
+  water: 'minecraft:water[level=0]',
 };
 
 const SUB_PART_KINDS = new Set<BlockKind>([
@@ -170,6 +173,20 @@ export const MECHANISM_SPECS: MechanismSpec[] = [
     cameraTarget: [0, 5, 0],
     cutaway: 'all',
     actionKey: 'destruct',
+  },
+  {
+    id: 'tnt-cannon',
+    index: '04',
+    title: 'TNT Siege Cannon',
+    summary:
+      'A blast-proof obsidian cannon sits on the southeast courtyard bastion with a water-lined firing trough, gold muzzle collar, and dedicated button launching single shots or 3-round spread salvos safely away from the mansion.',
+    trigger: 'Bastion button · /function redstone_mansion:cannon/fire',
+    coords: 'Bastion: X: 5..9 · Y: 0..2 · Z: 10..15 (Fires South +Z)',
+    command: '/function redstone_mansion:cannon/fire',
+    cameraPos: [16, 7.5, 24],
+    cameraTarget: [7, 1.5, 14],
+    cutaway: 'all',
+    actionKey: 'cannon',
   },
 ];
 
@@ -381,6 +398,50 @@ export function buildMansionBlueprint(): MansionBlueprint {
     set(sx, 2, 11, 'redstone_lamp_lit', { layer: 'ground', mechanism: 'beacon_lamp' });
     set(sx, 3, 11, 'copper_rod', { layer: 'ground' });
   }
+
+  // =========================================================================
+  // 2B. SOUTH-EAST COURTYARD BASTION: Blast-Proof Obsidian TNT Siege Cannon
+  // Positioned at X: 5..9, Z: 10..15 facing South (+Z) away from the mansion
+  // =========================================================================
+  fill(5, 0, 10, 9, 0, 15, 'polished_blackstone_bricks', { layer: 'foundation', mechanism: 'cannon' });
+  // Rear obsidian breech wall
+  fill(6, 1, 10, 8, 2, 10, 'obsidian', { layer: 'ground', mechanism: 'cannon' });
+  // Left & right blast-proof obsidian barrel rails
+  fill(6, 1, 11, 6, 1, 15, 'obsidian', { layer: 'ground', mechanism: 'cannon' });
+  fill(8, 1, 11, 8, 1, 15, 'obsidian', { layer: 'ground', mechanism: 'cannon' });
+  // Obsidian floor under the water trough
+  fill(7, 0, 10, 7, 0, 15, 'obsidian', { layer: 'foundation', mechanism: 'cannon' });
+  // Recessed water channel inside barrel (prevents propellant blast damage)
+  fill(7, 1, 11, 7, 1, 14, 'water', { layer: 'ground', mechanism: 'cannon' });
+  // Muzzle framing collar, warning lamps & aiming sight
+  set(6, 2, 15, 'gold_block', { layer: 'ground', mechanism: 'cannon' });
+  set(8, 2, 15, 'gold_block', { layer: 'ground', mechanism: 'cannon' });
+  set(7, 1, 15, 'polished_blackstone', { layer: 'ground', mechanism: 'cannon' });
+  set(6, 2, 14, 'redstone_lamp', { layer: 'ground', mechanism: 'cannon' });
+  set(8, 2, 14, 'redstone_lamp', { layer: 'ground', mechanism: 'cannon' });
+  set(7, 3, 10, 'copper_rod', { layer: 'ground', mechanism: 'cannon' });
+  // Side unpowered redstone firing rail (visual conduit, zero self-ignition risk)
+  set(5, 1, 11, 'repeater', {
+    layer: 'ground',
+    mechanism: 'cannon',
+    mcId: 'minecraft:repeater[facing=south,delay=2,locked=false,powered=false]',
+  });
+  for (let z = 12; z <= 14; z++) {
+    set(5, 1, z, 'redstone_wire', {
+      layer: 'ground',
+      mechanism: 'cannon',
+      mcId: 'minecraft:redstone_wire[north=side,south=side,power=0]',
+    });
+  }
+  // Firing control pedestal & crimson trigger button on east flank
+  set(9, 1, 11, 'polished_blackstone', { layer: 'ground', mechanism: 'cannon' });
+  set(9, 2, 11, 'crimson_button', {
+    layer: 'ground',
+    mechanism: 'cannon',
+    mcId: 'minecraft:crimson_button[face=floor,facing=south]',
+  });
+  set(9, 1, 14, 'deepslate_bricks', { layer: 'ground', mechanism: 'cannon' });
+  set(9, 2, 14, 'redstone_lamp_lit', { layer: 'ground', mechanism: 'beacon_lamp' });
 
   // Automated Foyer Trap Door Gauntlet (X: -1..1, Z: 4..6, Y: 0)
   for (let x = -1; x <= 1; x++) {

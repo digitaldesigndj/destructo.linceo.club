@@ -27,6 +27,8 @@ interface MansionViewportProps {
   countdownSeconds: number;
   onTriggerDestruct: () => void;
   onRebuild: () => void;
+  cannonFireCount: number;
+  onFireCannon: () => void;
   cameraRequest: CameraRequest | null;
 }
 
@@ -66,6 +68,7 @@ const CAMERA_PRESETS: Array<{
   { id: 'foyer', label: 'Foyer Traps', position: [10, 8, 16], target: [0, 0.5, 5], cutaway: 'ground' },
   { id: 'secret', label: 'Secret Passage', position: [-16, 8, 9], target: [-6.5, 2, -2], cutaway: 'ground' },
   { id: 'core', label: 'TNT Core', position: [12, 5, 13], target: [0, -2.5, 0], cutaway: 'basement' },
+  { id: 'cannon', label: 'TNT Cannon', position: [16, 7.5, 24], target: [7, 1.5, 14], cutaway: 'all' },
   { id: 'spire', label: 'Control Room', position: [13, 14, 14], target: [0, 7.5, 0], cutaway: 'upper' },
 ];
 
@@ -153,6 +156,8 @@ export function MansionViewport({
   countdownSeconds,
   onTriggerDestruct,
   onRebuild,
+  cannonFireCount,
+  onFireCannon,
   cameraRequest,
 }: MansionViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -165,8 +170,9 @@ export function MansionViewport({
     passagesOpen,
     destructPhase,
     countdownSeconds,
+    cannonFireCount,
   });
-  stateRef.current = { cutaway, trapsOpen, passagesOpen, destructPhase, countdownSeconds };
+  stateRef.current = { cutaway, trapsOpen, passagesOpen, destructPhase, countdownSeconds, cannonFireCount };
 
   const cameraGoalRef = useRef<{
     pos: THREE.Vector3;
@@ -204,7 +210,7 @@ export function MansionViewport({
 
   useEffect(() => {
     onDemandWakeRef.current();
-  }, [cutaway, trapsOpen, passagesOpen, destructPhase, countdownSeconds]);
+  }, [cutaway, trapsOpen, passagesOpen, destructPhase, countdownSeconds, cannonFireCount]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -496,7 +502,7 @@ export function MansionViewport({
       const geo = getGeo(kind, isSub);
       const mat = matLib.materials[kind];
       const im = new THREE.InstancedMesh(geo, mat, items.length);
-      im.castShadow = !isSoftwareGl && kind !== 'red_stained_glass' && kind !== 'red_carpet';
+      im.castShadow = !isSoftwareGl && kind !== 'red_stained_glass' && kind !== 'red_carpet' && kind !== 'water';
       im.receiveShadow = true;
       const offY = isSub ? getSubPartOffsetY(kind) : 0;
       for (let i = 0; i < items.length; i++) {
@@ -576,7 +582,86 @@ export function MansionViewport({
     blastFlash.position.set(0, 6, 0);
     scene.add(blastFlash);
 
+    // === TNT CANNON PROJECTILE & MUZZLE FLASH ===
+    const cannonFlash = new THREE.PointLight('#ff9e38', 0, 26, 1.4);
+    cannonFlash.position.set(7, 2.2, 15.8);
+    scene.add(cannonFlash);
+
+    const shellGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    createdGeos.push(shellGeo);
+    interface CannonShell {
+      mesh: THREE.Mesh;
+      vel: THREE.Vector3;
+      rotVel: THREE.Vector3;
+      age: number;
+      active: boolean;
+    }
+    const cannonShells: CannonShell[] = [];
+    for (let i = 0; i < 6; i++) {
+      const sm = new THREE.Mesh(shellGeo, matLib.materials.tnt);
+      sm.visible = false;
+      sm.castShadow = !isSoftwareGl;
+      debrisGroup.add(sm);
+      cannonShells.push({
+        mesh: sm,
+        vel: new THREE.Vector3(),
+        rotVel: new THREE.Vector3(),
+        age: 0,
+        active: false,
+      });
+    }
+
+    const launchCannonShell = () => {
+      cannonFlash.position.set(7, 2.2, 15.8);
+      cannonFlash.intensity = 90;
+      const shell = cannonShells.find((c) => !c.active) ?? cannonShells[0];
+      shell.active = true;
+      shell.age = 0;
+      shell.mesh.visible = true;
+      shell.mesh.material = matLib.materials.tnt;
+      shell.mesh.position.set(7, 1.75, 14.8);
+      shell.mesh.rotation.set(0, 0, 0);
+      shell.vel.set((Math.random() - 0.5) * 1.4, 11.2, 24.5);
+      shell.rotVel.set(2.4, (Math.random() - 0.5) * 2.0, (Math.random() - 0.5) * 1.4);
+      // Spawn thick muzzle smoke puff
+      for (let i = 0; i < 5; i++) {
+        const free = smokePool.find((s) => s.life <= 0);
+        if (!free) break;
+        free.life = 0.01;
+        free.maxLife = 1.0 + Math.random() * 0.6;
+        free.mesh.visible = true;
+        free.mesh.position.set(7 + (Math.random() - 0.5) * 0.8, 1.8 + Math.random() * 0.5, 15.5 + Math.random() * 0.6);
+        free.vel.set((Math.random() - 0.5) * 2.4, 2.2 + Math.random() * 2.5, 4.5 + Math.random() * 3.5);
+      }
+    };
+
+    const spawnImpactBurst = (ix: number, iz: number) => {
+      cannonFlash.position.set(ix, 2.2, iz);
+      cannonFlash.intensity = 120;
+      for (let i = 0; i < 8; i++) {
+        const free = smokePool.find((s) => s.life <= 0);
+        if (!free) break;
+        free.life = 0.01;
+        free.maxLife = 1.3 + Math.random() * 0.9;
+        free.mesh.visible = true;
+        free.mesh.position.set(ix + (Math.random() - 0.5) * 2.2, 0.5 + Math.random() * 1.2, iz + (Math.random() - 0.5) * 2.2);
+        free.vel.set((Math.random() - 0.5) * 5.0, 4.0 + Math.random() * 5.5, (Math.random() - 0.5) * 5.0);
+      }
+      for (let i = 0; i < 12; i++) {
+        const d = debrisPool.find((item) => !item.active);
+        if (!d) break;
+        d.active = true;
+        d.mesh.visible = true;
+        d.mesh.position.set(ix, 0.4, iz);
+        const a = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 8;
+        d.vel.set(Math.cos(a) * spd, 7 + Math.random() * 9, Math.sin(a) * spd);
+        d.rotVel.set((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+      }
+    };
+
     let prevPhase: DestructPhase = 'idle';
+    let prevCannonCount = stateRef.current.cannonFireCount;
     let trapOpenAmount = 0;
     let passageOpenAmount = 0;
     let smokeTimer = 0;
@@ -712,7 +797,12 @@ export function MansionViewport({
       lastTime = now;
       elapsed += dt;
 
-      const { cutaway: cut, trapsOpen: tOpen, passagesOpen: pOpen, destructPhase: dPhase } = stateRef.current;
+      const { cutaway: cut, trapsOpen: tOpen, passagesOpen: pOpen, destructPhase: dPhase, cannonFireCount: cCount } = stateRef.current;
+
+      if (cCount > prevCannonCount) {
+        launchCannonShell();
+        prevCannonCount = cCount;
+      }
 
       if (dPhase === 'destroyed' && prevPhase !== 'destroyed') {
         triggerBlastBurst();
@@ -829,6 +919,32 @@ export function MansionViewport({
           if (Math.abs(d.vel.y) < 0.8 && d.vel.lengthSq() < 1.2) {
             d.active = false;
           }
+        }
+      }
+
+      if (cannonFlash.intensity > 0.2) {
+        cannonFlash.intensity *= Math.exp(-5.0 * dt);
+        keepAnimating = true;
+      } else {
+        cannonFlash.intensity = 0;
+      }
+
+      for (const sh of cannonShells) {
+        if (!sh.active) continue;
+        keepAnimating = true;
+        sh.age += dt;
+        sh.vel.y -= 20 * dt;
+        sh.mesh.position.addScaledVector(sh.vel, dt);
+        sh.mesh.rotation.x += sh.rotVel.x * dt;
+        sh.mesh.rotation.y += sh.rotVel.y * dt;
+        sh.mesh.rotation.z += sh.rotVel.z * dt;
+        // Flash primed shell before detonation
+        const flashOn = Math.floor(sh.age * 10) % 2 === 0;
+        sh.mesh.material = flashOn ? matLib.primedTntMaterial : matLib.materials.tnt;
+        if (sh.mesh.position.y <= 0 || sh.age >= 2.6) {
+          sh.active = false;
+          sh.mesh.visible = false;
+          spawnImpactBurst(sh.mesh.position.x, sh.mesh.position.z);
         }
       }
 
@@ -1018,6 +1134,15 @@ export function MansionViewport({
                 }`}
               >
                 {passagesOpen ? 'Seal Passages' : 'Secret Passages'}
+              </button>
+
+              <button
+                type="button"
+                onClick={onFireCannon}
+                disabled={destructPhase === 'destroyed'}
+                className="px-3 py-1.5 rounded-md font-medium border bg-orange-600 text-white border-orange-500 hover:bg-orange-500 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Fire Cannon
               </button>
 
               {destructPhase === 'destroyed' ? (
